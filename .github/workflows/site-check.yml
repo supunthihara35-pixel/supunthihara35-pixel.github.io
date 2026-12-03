@@ -1,0 +1,55 @@
+name: Daily site check
+
+# Checks every day that the website's pages load.
+# If a page is down, this run fails and GitHub emails you about it.
+
+on:
+  schedule:
+    - cron: "43 1 * * *"   # every day at 07:13 Sri Lanka time (01:43 UTC)
+  workflow_dispatch:        # lets you run it by hand from the Actions tab
+  push:
+    branches: [main]
+    paths: [".github/workflows/site-check.yml"]   # runs once when this file changes
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every page loads
+        run: |
+          python3 - <<'PY'
+          import os, sys, time, datetime, zoneinfo, urllib.request
+
+          SITE = "https://supunthihara35-pixel.github.io/"
+          PAGES = ["", "privacy.html", "terms.html"]
+
+          now = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Colombo"))
+          rows, failed = [], False
+          for page in PAGES:
+              url = SITE + page
+              start = time.time()
+              try:
+                  with urllib.request.urlopen(url, timeout=20) as r:
+                      status = r.status
+              except Exception as e:
+                  status = getattr(e, "code", None) or type(e).__name__
+              ms = int((time.time() - start) * 1000)
+              ok = status == 200
+              failed |= not ok
+              rows.append(f"| {'✅' if ok else '❌'} | {url} | {status} | {ms} ms |")
+
+          report = "\n".join([
+              f"## Site check — {now:%Y-%m-%d %H:%M} Colombo time",
+              "",
+              "| | Page | Status | Time |",
+              "|---|---|---|---|",
+              *rows,
+              "",
+              "**Some pages are down!**" if failed else "All pages are up.",
+          ])
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(report + "\n")
+          sys.exit(1 if failed else 0)
+          PY
