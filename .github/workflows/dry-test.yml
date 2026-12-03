@@ -1,0 +1,29 @@
+name: Dry test
+
+on:
+  push:
+    branches: [actions-dry-test]
+  workflow_dispatch:
+
+jobs:
+  hello:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the repo files
+        uses: actions/checkout@v4
+
+      - name: Run a small Python script
+        run: |
+          python3 - <<'PY'
+          import os, datetime, zoneinfo
+          now = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Colombo"))
+          files = sorted(f for f in os.listdir(".") if not f.startswith("."))
+          lines = [
+              "## GitHub Actions dry test worked",
+              f"- Ran at: {now:%Y-%m-%d %H:%M} (Colombo time)",
+              f"- Files in the repo: {', '.join(files)}",
+          ]
+          print("\n".join(lines))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
